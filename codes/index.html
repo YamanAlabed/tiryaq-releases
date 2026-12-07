@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<!-- Keine fremden Skripte, Bilder, Formulare; Netzwerk nur zur Sperrliste -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1B7F5F">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -69,7 +72,8 @@
     <label for="blob">Verschlüsselter Schlüssel</label>
     <textarea id="blob" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="TQK1.…"></textarea>
     <label for="setupPass">Passwort</label>
-    <input id="setupPass" type="password" autocomplete="current-password">
+    <input id="setupPass" type="password" autocomplete="off">
+    <p class="hint">Das Passwort <b>nicht</b> im Browser oder Passwort-Manager dieses Handys speichern – sonst reicht das entsperrte Handy allein.</p>
     <button id="setupBtn" class="primary" type="button">Prüfen und speichern</button>
     <div id="setupMsg" class="msg hidden"></div>
   </section>
@@ -78,7 +82,7 @@
   <section id="unlock" class="hidden">
     <h2>Entsperren</h2>
     <label for="pass">Passwort</label>
-    <input id="pass" type="password" autocomplete="current-password" enterkeyhint="go">
+    <input id="pass" type="password" autocomplete="off" enterkeyhint="go">
     <button id="unlockBtn" class="primary" type="button">Entsperren</button>
     <div id="unlockMsg" class="msg hidden"></div>
     <p class="hint" style="margin-top:16px"><a href="#" id="forgetKey">Schlüssel von diesem Handy entfernen</a></p>
@@ -374,11 +378,18 @@ $("forgetKey").onclick = e => {
   if (confirm("Schlüssel von diesem Handy entfernen? Das Protokoll bleibt erhalten.")) { localStorage.removeItem(STORE_KEY); screen(); }
 };
 // Nach längerer Zeit im Hintergrund wieder sperren
-let hiddenAt = 0;
+// …und nach 10 Minuten ohne Eingabe auch im Vordergrund
+let hiddenAt = 0, lastActivity = Date.now();
+function lockIfIdle() {
+  if (privKey && Date.now() - lastActivity > 10 * 60 * 1000) { privKey = null; screen(); }
+}
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
   else if (privKey && Date.now() - hiddenAt > 5 * 60 * 1000) { privKey = null; screen(); }
+  else lockIfIdle();
 });
+for (const ev of ["pointerdown", "keydown", "input"]) document.addEventListener(ev, () => { lockIfIdle(); lastActivity = Date.now(); }, true);
+setInterval(lockIfIdle, 30 * 1000);
 
 async function loadRevoked() {
   if (revoked !== undefined) return;
@@ -529,7 +540,10 @@ $("exportBtn").onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-if (!globalThis.crypto?.subtle) {
+if (window.top !== window.self) {
+  // In einem Rahmen einer fremden Seite: nicht benutzbar (Schutz gegen untergeschobene Eingabefelder)
+  document.querySelector("main").innerHTML = '<section><h2>Nicht möglich</h2><p>Bitte die Seite direkt öffnen.</p></section>';
+} else if (!globalThis.crypto?.subtle) {
   document.querySelector("main").innerHTML = '<section><h2>Nicht möglich</h2><p>Diese Seite braucht eine sichere Verbindung (https). Bitte über die https-Adresse öffnen.</p></section>';
 } else screen();
 </script>
