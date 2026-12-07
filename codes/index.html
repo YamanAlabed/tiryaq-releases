@@ -11,9 +11,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tiryaq Codes">
-<title>Tiryaq Codes</title>
+<title>sahlSoftware Codes</title>
 <!--
-  Aktivierungscodes für Tiryaq auf dem Handy ausstellen – dasselbe Verfahren wie tools/license.cmd issue/reset.
+  Aktivierungscodes für Tiryaq und Mubin auf dem Handy ausstellen – dasselbe Verfahren wie tools/license.cmd
+  issue/reset im jeweiligen Repo. Jedes Programm hat sein eigenes Schlüsselpaar, seinen eigenen verschlüsselten
+  Block (Tiryaq: TQK1., Mubin: MBK1.), seine eigene Sperrliste und sein eigenes Protokoll auf dem Handy.
   Diese Datei enthält KEINEN privaten Schlüssel. Der Schlüssel wird einmal als verschlüsselter Block eingelesen
   (tools\license.cmd mobile) und nur verschlüsselt im Browser gespeichert; entschlüsselt liegt er nur im Arbeitsspeicher,
   solange die Seite offen ist. Jeder Code wird vor der Anzeige mit dem öffentlichen Schlüssel der App geprüft.
@@ -55,19 +57,29 @@
   td { border-top:1px solid var(--line); padding:6px 4px; vertical-align:top; }
   td.mono { font-family:ui-monospace, Consolas, monospace; white-space:nowrap; }
   .hidden { display:none !important; }
+  /* Programm-Wahl im Kopf (Farbe der Seite folgt dem Programm) */
+  .product { display:flex; border:1px solid #ffffff66; }
+  .product button { border:0; padding:6px 12px; font-size:14px; background:transparent; color:#fff; }
+  .product button + button { border-left:1px solid #ffffff66; }
+  .product button.on { background:#fff; color:var(--brand-dark); font-weight:600; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Tiryaq · Codes</h1>
+  <h1>Codes</h1>
+  <div class="product" role="tablist">
+    <button type="button" data-product="tiryaq">Tiryaq</button>
+    <button type="button" data-product="mubin">Mubin</button>
+  </div>
   <button id="lockBtn" class="hidden" type="button">Sperren</button>
 </header>
 <main>
 
   <!-- 1. Schlüssel einlesen (nur beim ersten Mal) -->
   <section id="setup" class="hidden">
-    <h2>Schlüssel einrichten</h2>
-    <p class="hint">Am Laptop <b>tools\license.cmd mobile</b> ausführen und den ausgegebenen Block (beginnt mit <b>TQK1.</b>) hier einfügen.
+    <h2 id="setupTitle">Schlüssel einrichten</h2>
+    <p class="hint">Am Laptop im Ordner <b id="setupRepo">tiryaq</b> <b>tools\license.cmd mobile</b> ausführen und den ausgegebenen Block
+      (beginnt mit <b id="setupPrefix">TQK1.</b>) hier einfügen.
       Er ist mit deinem Passwort verschlüsselt und wird nur so auf diesem Handy gespeichert.</p>
     <label for="blob">Verschlüsselter Schlüssel</label>
     <textarea id="blob" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="TQK1.…"></textarea>
@@ -80,7 +92,7 @@
 
   <!-- 2. Entsperren -->
   <section id="unlock" class="hidden">
-    <h2>Entsperren</h2>
+    <h2 id="unlockTitle">Entsperren</h2>
     <label for="pass">Passwort</label>
     <input id="pass" type="password" autocomplete="off" enterkeyhint="go">
     <button id="unlockBtn" class="primary" type="button">Entsperren</button>
@@ -123,7 +135,7 @@
     <p id="resetInfo" class="hint hidden">Notzugang, wenn der Inhaber sein Passwort vergessen hat: gilt nur auf diesem PC, 3 Tage, einmal.
       In der App: Anmeldung → „نسيت كلمة مرور المالك؟“. <b>Vorher sicherstellen, dass wirklich der Inhaber fragt!</b></p>
 
-    <label for="note">Notiz (Apotheke, Ort)</label>
+    <label for="note" id="noteLabel">Notiz (Apotheke, Ort)</label>
     <input id="note" autocomplete="off" placeholder="صيدلية … – …">
 
     <button id="issueBtn" class="primary" type="button" disabled>Code erstellen</button>
@@ -145,7 +157,7 @@
   <!-- 5. Protokoll -->
   <section id="logBox" class="hidden">
     <h2>Auf diesem Handy ausgestellt</h2>
-    <p class="hint">Zum Laptop übertragen: „Exportieren“ und dort <b>tools\license.cmd import &lt;Datei&gt;</b>, dann stehen sie auch in issued.csv.</p>
+    <p class="hint">Zum Laptop übertragen: „Exportieren“ und dort im Ordner <b id="logRepo">tiryaq</b> <b>tools\license.cmd import &lt;Datei&gt;</b>, dann stehen sie auch in issued.csv.</p>
     <div class="row" style="margin:10px 0">
       <button id="exportBtn" type="button" class="secondary">Exportieren</button>
     </div>
@@ -155,9 +167,29 @@
 </main>
 
 <script id="core">
-// ---------------------------------------------------------------- Kern (wie Tiryaq.Core.Licensing)
-const PUBLIC_KEY_SPKI = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHu6KkQkTDziQ1n1C9hUNktiq3UrzyeRLrRXTgzn/ua2RokoTsOkbkTZol7+GhP7lRHTlhJt2W7Xjo0KYCV5q5A==";
-const REVOKED_URL = "https://raw.githubusercontent.com/YamanAlabed/tiryaq-releases/main/revoked.list";
+// ---------------------------------------------------------------- Kern (wie Tiryaq.Core.Licensing / Mubin.Core.Licensing)
+// Beide Programme nutzen dasselbe Verfahren, aber eigene Schlüssel und Kennungen: ein Code des einen gilt nie im anderen.
+const PRODUCTS = {
+  tiryaq: {
+    name: "Tiryaq", repo: "tiryaq", brand: "#1B7F5F", brandDark: "#12332B",
+    spki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEHu6KkQkTDziQ1n1C9hUNktiq3UrzyeRLrRXTgzn/ua2RokoTsOkbkTZol7+GhP7lRHTlhJt2W7Xjo0KYCV5q5A==",
+    revokedUrl: "https://raw.githubusercontent.com/YamanAlabed/tiryaq-releases/main/revoked.list",
+    licensePrefix: "TIRYAQ-LICENSE-1", resetPrefix: "TIRYAQ-RESET-1", revokedHeader: "TIRYAQ-REVOKED-1",
+    blobPrefix: "TQK1.", probe: "tiryaq-key-probe",
+    // Speicher-Schlüssel wie vor der Erweiterung – vorhandene Schlüssel und Protokolle auf dem Handy bleiben gültig
+    storeKey: "tiryaq.key", storeLog: "tiryaq.issued", exportName: "tiryaq-issued",
+    noteLabel: "Notiz (Apotheke, Ort)", notePlaceholder: "صيدلية … – …",
+  },
+  mubin: {
+    name: "Mubin", repo: "mubin", brand: "#2456A6", brandDark: "#14284A",
+    spki: "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8NJ5gnFGy6Jy+w6mvYwGgT4rnpMFtx9K2Ou2ZKIu5aPeQ9so5uW17SxTnWsQr2xw99CYN2pBeqtBhBsl2tm0yg==",
+    revokedUrl: "https://raw.githubusercontent.com/YamanAlabed/mubin-releases/main/revoked.list",
+    licensePrefix: "MUBIN-LICENSE-1", resetPrefix: "MUBIN-RESET-1", revokedHeader: "MUBIN-REVOKED-1",
+    blobPrefix: "MBK1.", probe: "mubin-key-probe",
+    storeKey: "mubin.key", storeLog: "mubin.issued", exportName: "mubin-issued",
+    noteLabel: "Notiz (Laden, Ort)", notePlaceholder: "متجر … – …",
+  },
+};
 const ID_LENGTH = 9;
 const RESET_VALID_DAYS = 3;
 const EPOCH_UTC = Date.UTC(2025, 0, 1);
@@ -239,37 +271,37 @@ function u16(n) {
 const ECDSA = { name: "ECDSA", namedCurve: "P-256" };
 const SIGN = { name: "ECDSA", hash: "SHA-256" };   // WebCrypto liefert r‖s = IEEE P1363, wie in der App
 
-async function publicKey() { return subtle.importKey("spki", b64ToBytes(PUBLIC_KEY_SPKI), ECDSA, false, ["verify"]); }
+async function publicKey(P) { return subtle.importKey("spki", b64ToBytes(P.spki), ECDSA, false, ["verify"]); }
 
 /** Wie LicenseCode.Issue: [1] Version · [9] ID · [2] Ausstellung · [2] Ablauf (0 = unbefristet) + Signatur. */
-async function issueLicense(id, issued, expires, privKey) {
+async function issueLicense(P, id, issued, expires, privKey) {
   const issuedDays = toDays(issued);
   const expDays = expires ? toDays(expires) : 0;
   if (expires && expDays <= issuedDays) throw new Error("Ablaufdatum muss nach dem Ausstellungsdatum liegen.");
   const payload = concat([1], id, u16(issuedDays), expires ? u16(expDays) : [0, 0]);
-  const sig = new Uint8Array(await subtle.sign(SIGN, privKey, concat(enc.encode("TIRYAQ-LICENSE-1"), payload)));
+  const sig = new Uint8Array(await subtle.sign(SIGN, privKey, concat(enc.encode(P.licensePrefix), payload)));
   return group(b32encode(concat(payload, sig)), 5);
 }
 
 /** Wie ResetCode.Issue: [1] 'R' · [9] ID · [2] Ausstellung + Signatur. */
-async function issueReset(id, issued, privKey) {
+async function issueReset(P, id, issued, privKey) {
   const payload = concat([82], id, u16(toDays(issued)));
-  const sig = new Uint8Array(await subtle.sign(SIGN, privKey, concat(enc.encode("TIRYAQ-RESET-1"), payload)));
+  const sig = new Uint8Array(await subtle.sign(SIGN, privKey, concat(enc.encode(P.resetPrefix), payload)));
   return group(b32encode(concat(payload, sig)), 5);
 }
 
 /** Gegenprobe mit dem öffentlichen Schlüssel der App (Signatur, Gerät, Daten). */
-async function verifyCode(code, id, kind, pub) {
+async function verifyCode(P, code, id, kind, pub) {
   const bytes = b32decode(code);
   const payloadLength = kind === "reset" ? 12 : 14;
-  const prefix = kind === "reset" ? "TIRYAQ-RESET-1" : "TIRYAQ-LICENSE-1";
+  const prefix = kind === "reset" ? P.resetPrefix : P.licensePrefix;
   if (!bytes || bytes.length !== payloadLength + 64 || bytes[0] !== (kind === "reset" ? 82 : 1)) return false;
   const payload = bytes.slice(0, payloadLength);
   if (!await subtle.verify(SIGN, pub, bytes.slice(payloadLength), concat(enc.encode(prefix), payload))) return false;
   return payload.slice(1, 1 + ID_LENGTH).every((b, i) => b === id[i]);
 }
 
-// ---- verschlüsselter Schlüsselblock: "TQK1." + Base64( Salz[16] ‖ IV[12] ‖ AES-256-GCM(PKCS#8) ), PBKDF2-SHA256 600 000
+// ---- verschlüsselter Schlüsselblock: "TQK1."/"MBK1." + Base64( Salz[16] ‖ IV[12] ‖ AES-256-GCM(PKCS#8) ), PBKDF2-SHA256 600 000
 
 async function passKey(pass, salt) {
   const base = await subtle.importKey("raw", enc.encode(pass.normalize("NFC")), "PBKDF2", false, ["deriveKey"]);
@@ -278,11 +310,13 @@ async function passKey(pass, salt) {
 }
 
 /** Entschlüsselt den Block und prüft, ob der Schlüssel zum öffentlichen Schlüssel der App passt. */
-async function unlockKey(blob, pass) {
+async function unlockKey(P, blob, pass) {
   const text = (blob || "").replace(/\s+/g, "");
-  if (!text.startsWith("TQK1.")) throw new Error("format");
+  const other = Object.values(PRODUCTS).find(x => x !== P && text.startsWith(x.blobPrefix));
+  if (other) throw new Error("otherProduct:" + other.name);
+  if (!text.startsWith(P.blobPrefix)) throw new Error("format");
   let raw;
-  try { raw = b64ToBytes(text.slice(5)); } catch { throw new Error("format"); }
+  try { raw = b64ToBytes(text.slice(P.blobPrefix.length)); } catch { throw new Error("format"); }
   if (raw.length < 16 + 12 + 32) throw new Error("format");
   let pkcs8;
   try {
@@ -290,16 +324,16 @@ async function unlockKey(blob, pass) {
   } catch { throw new Error("password"); }
   const key = await subtle.importKey("pkcs8", pkcs8, ECDSA, false, ["sign"]);
   // Probe: passt der Schlüssel zur App?
-  const probe = enc.encode("tiryaq-key-probe");
+  const probe = enc.encode(P.probe);
   const sig = await subtle.sign(SIGN, key, probe);
-  if (!await subtle.verify(SIGN, await publicKey(), sig, probe)) throw new Error("mismatch");
+  if (!await subtle.verify(SIGN, await publicKey(P), sig, probe)) throw new Error("mismatch");
   return key;
 }
 
 /** Sperrliste (wie RevocationList.Parse). null = nicht erreichbar oder ungültig. */
-async function parseRevoked(text, pub) {
+async function parseRevoked(P, text, pub) {
   const lines = (text || "").replace(/\r/g, "").split("\n").map(l => l.trim()).filter(l => l);
-  if (lines.length < 3 || lines[0] !== "TIRYAQ-REVOKED-1" || !lines.at(-1).startsWith("sig=")) return null;
+  if (lines.length < 3 || lines[0] !== P.revokedHeader || !lines.at(-1).startsWith("sig=")) return null;
   const body = lines.slice(0, -1);
   let sig;
   try { sig = b64ToBytes(lines.at(-1).slice(4)); } catch { return null; }
@@ -321,37 +355,75 @@ function csvLine(e) { return [e.date, e.device, e.validity, '"' + e.note.replace
 <script>
 // ---------------------------------------------------------------- Oberfläche
 const $ = id => document.getElementById(id);
-const STORE_KEY = "tiryaq.key";
-const STORE_LOG = "tiryaq.issued";
-let privKey = null, pubKey = null, revoked = undefined, mode = "license", validity = "none", lastShare = "";
+// Gewähltes Programm (P = Daten aus PRODUCTS, S = Zustand: entsperrter Schlüssel, öffentlicher Schlüssel, Sperrliste)
+const STORE_PRODUCT = "codes.product";
+const state = Object.fromEntries(Object.keys(PRODUCTS).map(k => [k, { privKey: null, pubKey: null, revoked: undefined }]));
+let product = PRODUCTS[localStorage.getItem(STORE_PRODUCT)] ? localStorage.getItem(STORE_PRODUCT) : "tiryaq";
+let P = PRODUCTS[product], S = state[product];
+let mode = "license", validity = "none", lastShare = "";
 
 function show(id, on = true) { $(id).classList.toggle("hidden", !on); }
 function msg(id, text, cls = "") { const el = $(id); el.textContent = text; el.className = "msg " + cls + (text ? "" : " hidden"); }
-function readLog() { try { return JSON.parse(localStorage.getItem(STORE_LOG) || "[]"); } catch { return []; } }
+function readLog() { try { return JSON.parse(localStorage.getItem(P.storeLog) || "[]"); } catch { return []; } }
 
 function screen() {
-  const hasKey = !!localStorage.getItem(STORE_KEY);
+  const hasKey = !!localStorage.getItem(P.storeKey);
   show("setup", !hasKey);
-  show("unlock", hasKey && !privKey);
-  show("issue", !!privKey);
-  show("lockBtn", !!privKey);
-  show("logBox", !!privKey && readLog().length > 0);
-  if (!privKey) show("result", false);
-  if (hasKey && !privKey) setTimeout(() => $("pass").focus(), 50);
+  show("unlock", hasKey && !S.privKey);
+  show("issue", !!S.privKey);
+  show("lockBtn", !!S.privKey);
+  show("logBox", !!S.privKey && readLog().length > 0);
+  if (!S.privKey) show("result", false);
+  if (hasKey && !S.privKey) setTimeout(() => $("pass").focus(), 50);
   renderLog();
 }
 
 const unlockErrors = {
-  format: "Das ist kein gültiger Schlüsselblock (beginnt mit TQK1.). Bitte vollständig kopieren.",
-  password: "Falsches Passwort.",
-  mismatch: "Dieser Schlüssel passt nicht zur App (anderer Schlüssel?).",
+  format: () => `Das ist kein gültiger Schlüsselblock für ${P.name} (beginnt mit ${P.blobPrefix}). Bitte vollständig kopieren.`,
+  password: () => "Falsches Passwort.",
+  mismatch: () => `Dieser Schlüssel passt nicht zu ${P.name} (anderer Schlüssel?).`,
 };
-function unlockError(e) { return unlockErrors[e.message] || ("Fehler: " + e.message); }
+function unlockError(e) {
+  if (e.message.startsWith("otherProduct:"))
+    return `Das ist der Schlüssel von ${e.message.slice(13)}. Oben ${e.message.slice(13)} wählen oder den Block für ${P.name} einfügen.`;
+  return unlockErrors[e.message]?.() || ("Fehler: " + e.message);
+}
+
+/** Alle Programme sperren (Knopf „Sperren“, Leerlauf, lange im Hintergrund). */
+function lockAll() { for (const s of Object.values(state)) s.privKey = null; screen(); }
+
+/** Programm wechseln: Farben, Texte, Protokoll und Schlüssel des gewählten Programms. */
+function setProduct(key) {
+  product = key; P = PRODUCTS[key]; S = state[key];
+  localStorage.setItem(STORE_PRODUCT, key);
+  document.querySelectorAll("[data-product]").forEach(b => b.classList.toggle("on", b.dataset.product === key));
+  const root = document.documentElement.style;
+  root.setProperty("--brand", P.brand);
+  root.setProperty("--brand-dark", P.brandDark);
+  document.querySelector('meta[name="theme-color"]').content = P.brand;
+  $("setupTitle").textContent = `Schlüssel für ${P.name} einrichten`;
+  $("unlockTitle").textContent = `${P.name} entsperren`;
+  $("setupRepo").textContent = $("logRepo").textContent = P.repo;
+  $("setupPrefix").textContent = P.blobPrefix;
+  $("blob").placeholder = P.blobPrefix + "…";
+  $("noteLabel").textContent = P.noteLabel;
+  $("note").placeholder = P.notePlaceholder;
+  for (const id of ["setupMsg", "unlockMsg", "issueMsg"]) msg(id, "");
+  $("device").value = ""; $("note").value = ""; deviceId = null;
+  $("deviceState").innerHTML = "&nbsp;"; $("deviceState").className = "hint";
+  $("issueBtn").disabled = true;
+  setMode("license");
+  screen();
+  if (S.privKey) loadRevoked();
+}
+document.querySelectorAll("[data-product]").forEach(b => b.onclick = () => { if (b.dataset.product !== product) setProduct(b.dataset.product); });
 
 async function doUnlock(blob, pass, msgId, btn) {
   btn.disabled = true; const label = btn.textContent; btn.textContent = "Einen Moment …";
+  const s = S, p = P;   // Wechsel des Programms während der Prüfung darf den Schlüssel nicht falsch zuordnen
   try {
-    privKey = await unlockKey(blob, pass);
+    s.privKey = await unlockKey(p, blob, pass);
+    if (p !== P) return false;
     msg(msgId, "");
     return true;
   } catch (e) { msg(msgId, unlockError(e)); return false; }
@@ -361,45 +433,46 @@ async function doUnlock(blob, pass, msgId, btn) {
 $("setupBtn").onclick = async () => {
   const blob = $("blob").value.replace(/\s+/g, "");
   if (await doUnlock(blob, $("setupPass").value, "setupMsg", $("setupBtn"))) {
-    localStorage.setItem(STORE_KEY, blob);
+    localStorage.setItem(P.storeKey, blob);
     $("blob").value = $("setupPass").value = "";
     screen(); loadRevoked();
   }
 };
 $("unlockBtn").onclick = async () => {
-  if (await doUnlock(localStorage.getItem(STORE_KEY), $("pass").value, "unlockMsg", $("unlockBtn"))) {
+  if (await doUnlock(localStorage.getItem(P.storeKey), $("pass").value, "unlockMsg", $("unlockBtn"))) {
     $("pass").value = ""; screen(); loadRevoked(); $("device").focus();
   }
 };
 $("pass").addEventListener("keydown", e => { if (e.key === "Enter") $("unlockBtn").click(); });
-$("lockBtn").onclick = () => { privKey = null; screen(); };
+$("lockBtn").onclick = lockAll;
 $("forgetKey").onclick = e => {
   e.preventDefault();
-  if (confirm("Schlüssel von diesem Handy entfernen? Das Protokoll bleibt erhalten.")) { localStorage.removeItem(STORE_KEY); screen(); }
+  if (confirm("Schlüssel von diesem Handy entfernen? Das Protokoll bleibt erhalten.")) { localStorage.removeItem(P.storeKey); screen(); }
 };
 // Nach längerer Zeit im Hintergrund wieder sperren
 // …und nach 10 Minuten ohne Eingabe auch im Vordergrund
 let hiddenAt = 0, lastActivity = Date.now();
 function lockIfIdle() {
-  if (privKey && Date.now() - lastActivity > 10 * 60 * 1000) { privKey = null; screen(); }
+  if (Object.values(state).some(s => s.privKey) && Date.now() - lastActivity > 10 * 60 * 1000) lockAll();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (privKey && Date.now() - hiddenAt > 5 * 60 * 1000) { privKey = null; screen(); }
+  else if (Object.values(state).some(s => s.privKey) && Date.now() - hiddenAt > 5 * 60 * 1000) lockAll();
   else lockIfIdle();
 });
 for (const ev of ["pointerdown", "keydown", "input"]) document.addEventListener(ev, () => { lockIfIdle(); lastActivity = Date.now(); }, true);
 setInterval(lockIfIdle, 30 * 1000);
 
 async function loadRevoked() {
-  if (revoked !== undefined) return;
-  revoked = null;
+  const s = S, p = P;   // gilt für das Programm, für das geladen wird – auch wenn inzwischen gewechselt wurde
+  if (s.revoked !== undefined) return;
+  s.revoked = null;
   try {
-    pubKey ??= await publicKey();
-    const res = await fetch(REVOKED_URL, { cache: "no-store" });
-    if (res.ok) revoked = await parseRevoked(await res.text(), pubKey);
-  } catch { revoked = null; }
-  checkDevice();
+    s.pubKey ??= await publicKey(p);
+    const res = await fetch(p.revokedUrl, { cache: "no-store" });
+    if (res.ok) s.revoked = await parseRevoked(p, await res.text(), s.pubKey);
+  } catch { s.revoked = null; }
+  if (p === P) checkDevice();
 }
 
 // ---- Modus und Gültigkeit
@@ -437,9 +510,9 @@ async function checkDevice() {
   else if (r.error) { st.textContent = "Geräte-Nummer stimmt nicht – Tippfehler?"; st.className = "hint bad"; }
   else {
     const formatted = await formatDevice(r.id);
-    const block = revoked?.devices.find(d => d.device === formatted);
+    const block = S.revoked?.devices.find(d => d.device === formatted);
     if (block) { st.textContent = `✓ ${formatted} – aber GESPERRT (Codes bis ${iso(block.through)})`; st.className = "hint bad"; }
-    else { st.textContent = `✓ ${formatted}` + (revoked === null ? " · Sperrliste nicht erreichbar" : ""); st.className = revoked === null ? "hint warn" : "hint ok"; }
+    else { st.textContent = `✓ ${formatted}` + (S.revoked === null ? " · Sperrliste nicht erreichbar" : ""); st.className = S.revoked === null ? "hint warn" : "hint ok"; }
   }
   $("issueBtn").disabled = !deviceId;
 }
@@ -448,12 +521,13 @@ $("device").addEventListener("input", () => { show("result", false); checkDevice
 // ---- Code erstellen
 $("issueBtn").onclick = async () => {
   msg("issueMsg", "");
-  if (!privKey || !deviceId) return;
+  if (!S.privKey || !deviceId) return;
+  const p = P, s = S, id = deviceId;
   const now = today();
-  const device = await formatDevice(deviceId);
+  const device = await formatDevice(id);
   try {
     // gesperrt? Codes bis zum Sperrtag (einschließlich) wären ebenfalls gesperrt – wie license issue
-    const block = revoked?.devices.find(d => d.device === device);
+    const block = s.revoked?.devices.find(d => d.device === device);
     if (mode === "license" && block && toDays(block.through) >= toDays(now)) {
       msg("issueMsg", `Dieses Gerät ist gesperrt (Codes bis ${iso(block.through)}). Ein heute ausgestellter Code wäre ebenfalls gesperrt. Ab morgen ausstellen oder am Laptop entsperren: license unrevoke ${device}`);
       return;
@@ -470,26 +544,27 @@ $("issueBtn").onclick = async () => {
         if (!expires) { msg("issueMsg", "Bitte ein Datum wählen."); return; }
         if (toDays(expires) <= toDays(now)) { msg("issueMsg", "Das Datum muss nach heute liegen."); return; }
       }
-      code = await issueLicense(deviceId, now, expires, privKey);
+      code = await issueLicense(p, id, now, expires, s.privKey);
       validityText = expires ? iso(expires) : "unbefristet";
       meta = `${device} · ${expires ? "gültig bis " + iso(expires) : "unbefristet"}`;
     } else {
       if (!confirm("Rücksetz-Code ausstellen? Damit kann jemand das Inhaber-Passwort auf diesem PC neu setzen.\n\nNur, wenn sicher der Inhaber fragt.")) return;
-      code = await issueReset(deviceId, now, privKey);
+      code = await issueReset(p, id, now, s.privKey);
       validityText = "RESET";
       meta = `${device} · gültig bis ${iso(fromDays(toDays(now) + RESET_VALID_DAYS))}, nur einmal`;
     }
 
-    pubKey ??= await publicKey();
-    if (!await verifyCode(code, deviceId, mode, pubKey)) {
+    s.pubKey ??= await publicKey(p);
+    if (!await verifyCode(p, code, id, mode, s.pubKey)) {
       msg("issueMsg", "Gegenprobe fehlgeschlagen – der Code passt nicht zum öffentlichen Schlüssel der App. Nicht verschicken.");
       return;
     }
 
     const note = $("note").value.trim();
+    if (p !== P) return;   // inzwischen anderes Programm gewählt: nichts zeigen, nichts protokollieren
     const log = readLog();
     log.push({ date: iso(now), device, validity: validityText, note, code });
-    localStorage.setItem(STORE_LOG, JSON.stringify(log));
+    localStorage.setItem(p.storeLog, JSON.stringify(log));
 
     $("resultTitle").textContent = mode === "reset" ? "Rücksetz-Code" : "Aktivierungscode";
     $("resultMeta").textContent = meta + (note ? " · " + note : "");
@@ -533,7 +608,7 @@ function renderLog() {
 }
 $("exportBtn").onclick = async () => {
   const text = readLog().map(csvLine).join("\r\n") + "\r\n";
-  const name = `tiryaq-issued-${iso(today())}.csv`;
+  const name = `${P.exportName}-${iso(today())}.csv`;
   const file = new File([text], name, { type: "text/csv" });
   if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch { return; } }
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; a.click();
@@ -545,7 +620,7 @@ if (window.top !== window.self) {
   document.querySelector("main").innerHTML = '<section><h2>Nicht möglich</h2><p>Bitte die Seite direkt öffnen.</p></section>';
 } else if (!globalThis.crypto?.subtle) {
   document.querySelector("main").innerHTML = '<section><h2>Nicht möglich</h2><p>Diese Seite braucht eine sichere Verbindung (https). Bitte über die https-Adresse öffnen.</p></section>';
-} else screen();
+} else setProduct(product);
 </script>
 </body>
 </html>
